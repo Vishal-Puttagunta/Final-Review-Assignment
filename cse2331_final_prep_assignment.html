@@ -1,0 +1,542 @@
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --c-bg: #0a0a1a; --c-panel: #12122a; --c-border: #3a3a6a;
+    --c-accent: #ffdd57; --c-red: #ff4455; --c-green: #44ffaa;
+    --c-blue: #55aaff; --c-white: #eeeeff; --c-dim: #6666aa;
+    --font-pixel: 'Press Start 2P', monospace; --font-vt: 'VT323', monospace;
+  }
+  .game-root { background:var(--c-bg); color:var(--c-white); font-family:var(--font-pixel); min-height:600px; padding:0; position:relative; overflow:hidden; border-radius:8px; border:2px solid var(--c-border); }
+  .game-root::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.08) 2px,rgba(0,0,0,0.08) 4px); pointer-events:none; z-index:100; }
+  #screen-title { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:600px; padding:2rem; text-align:center; }
+  .title-logo { font-family:var(--font-pixel); font-size:11px; color:var(--c-accent); line-height:2; margin-bottom:0.5rem; text-shadow:2px 2px 0 #b8860b,4px 4px 0 #7a5c00; animation:flicker 3s infinite; }
+  .title-sub { font-family:var(--font-vt); font-size:22px; color:var(--c-blue); margin-bottom:2rem; letter-spacing:2px; }
+  @keyframes flicker { 0%,95%,100%{opacity:1}96%{opacity:0.6}97%{opacity:1}98%{opacity:0.4}99%{opacity:1} }
+  .boss-select-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; max-width:620px; width:100%; margin:0 auto 1.5rem; }
+  .boss-card { background:var(--c-panel); border:2px solid var(--c-border); border-radius:4px; padding:14px 10px; cursor:pointer; transition:border-color 0.15s,transform 0.1s; position:relative; }
+  .boss-card:hover { border-color:var(--c-accent); transform:translateY(-2px); }
+  .boss-card.defeated { border-color:var(--c-green); opacity:0.75; }
+  .boss-card.defeated::after { content:'CLEARED'; position:absolute; top:6px; right:6px; font-family:var(--font-pixel); font-size:6px; color:var(--c-green); }
+  .boss-sprite { font-size:28px; display:block; margin-bottom:8px; filter:drop-shadow(0 0 6px currentColor); }
+  .boss-name { font-size:7px; color:var(--c-accent); line-height:1.6; display:block; margin-bottom:4px; }
+  .hp-label { font-size:6px; color:var(--c-dim); margin-bottom:4px; }
+  .difficulty-pips { display:flex; gap:3px; justify-content:center; margin-top:6px; }
+  .pip { width:7px; height:7px; border-radius:1px; background:var(--c-dim); }
+  .pip.lit { background:var(--c-red); }
+  .btn-pixel { font-family:var(--font-pixel); font-size:9px; background:var(--c-accent); color:#0a0a1a; border:none; padding:10px 20px; cursor:pointer; border-radius:2px; box-shadow:0 4px 0 #7a5c00; transition:transform 0.1s,box-shadow 0.1s; }
+  .btn-pixel:hover { transform:translateY(-1px); box-shadow:0 5px 0 #7a5c00; }
+  .btn-pixel:active { transform:translateY(3px); box-shadow:0 1px 0 #7a5c00; }
+  .btn-small { font-size:7px; padding:7px 14px; background:var(--c-panel); color:var(--c-white); border:1px solid var(--c-border); box-shadow:0 3px 0 #222244; font-family:var(--font-pixel); cursor:pointer; border-radius:2px; }
+  .btn-small:hover { border-color:var(--c-accent); }
+  #screen-battle { display:none; flex-direction:column; min-height:600px; }
+  .battle-header { display:flex; align-items:center; justify-content:space-between; padding:10px 16px; border-bottom:1px solid var(--c-border); background:var(--c-panel); }
+  .boss-title-small { font-size:8px; color:var(--c-accent); }
+  .hp-bar-wrap { display:flex; align-items:center; gap:8px; }
+  .hp-bar-outer { width:180px; height:10px; background:#1a1a3a; border:1px solid var(--c-border); border-radius:2px; overflow:hidden; }
+  .hp-bar-inner { height:100%; background:var(--c-red); transition:width 0.4s ease; border-radius:1px; }
+  .hp-number { font-size:7px; color:var(--c-red); min-width:40px; }
+  .score-label { font-size:7px; color:var(--c-accent); }
+  .battle-arena { display:flex; flex-direction:column; align-items:center; padding:16px; flex:1; }
+  .boss-display { width:100px; height:100px; display:flex; align-items:center; justify-content:center; font-size:60px; position:relative; margin-bottom:12px; filter:drop-shadow(0 0 12px #ffdd5755); animation:hover-bob 2s ease-in-out infinite; }
+  @keyframes hover-bob { 0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)} }
+  .boss-display.shake { animation:shake 0.3s ease; }
+  @keyframes shake { 0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)} }
+  .damage-flash { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:var(--font-pixel); font-size:12px; color:var(--c-green); pointer-events:none; opacity:0; }
+  .damage-flash.show { animation:dmg-pop 0.6s ease-out forwards; }
+  @keyframes dmg-pop { 0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-30px)} }
+  .q-card { background:var(--c-panel); border:2px solid var(--c-border); border-radius:4px; padding:16px; max-width:580px; width:100%; margin-bottom:12px; }
+  .q-text { font-family:var(--font-vt); font-size:20px; line-height:1.5; color:var(--c-white); margin-bottom:12px; }
+  .q-hint { font-size:7px; color:var(--c-dim); margin-bottom:12px; font-family:var(--font-pixel); }
+  .choices { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .choice-btn { font-family:var(--font-vt); font-size:17px; background:#1a1a3a; color:var(--c-white); border:1px solid var(--c-border); border-radius:3px; padding:10px 12px; cursor:pointer; text-align:left; transition:border-color 0.15s,background 0.15s; line-height:1.4; }
+  .choice-btn:hover:not(:disabled) { border-color:var(--c-accent); background:#22224a; }
+  .choice-btn:disabled { cursor:default; }
+  .choice-btn.correct { border-color:var(--c-green); background:#0a2a1a; color:var(--c-green); }
+  .choice-btn.wrong { border-color:var(--c-red); background:#2a0a1a; color:var(--c-red); }
+  .result-bar { font-family:var(--font-vt); font-size:20px; text-align:center; min-height:28px; padding:4px; margin-bottom:6px; }
+  .result-bar.ok { color:var(--c-green); }
+  .result-bar.bad { color:var(--c-red); }
+  .explanation { font-family:var(--font-vt); font-size:16px; color:var(--c-dim); max-width:580px; line-height:1.5; margin-bottom:10px; display:none; background:#0d0d22; border-left:3px solid var(--c-blue); padding:8px 12px; border-radius:2px; width:100%; }
+  #screen-victory,#screen-defeat { display:none; flex-direction:column; align-items:center; justify-content:center; min-height:600px; text-align:center; padding:2rem; }
+  .v-title { font-size:18px; color:var(--c-accent); text-shadow:3px 3px 0 #7a5c00; margin-bottom:1rem; animation:flicker 3s infinite; }
+  .v-sprite { font-size:70px; margin-bottom:1rem; }
+  .score-final { font-family:var(--font-vt); font-size:30px; color:var(--c-green); margin-bottom:1rem; }
+  .loot-list { font-family:var(--font-vt); font-size:18px; line-height:1.8; color:var(--c-white); margin-bottom:1.5rem; text-align:left; background:var(--c-panel); padding:14px 20px; border:1px solid var(--c-border); border-radius:4px; max-width:480px; width:100%; }
+  .loot-item { display:flex; align-items:flex-start; gap:10px; }
+  .loot-icon { color:var(--c-accent); flex-shrink:0; }
+  .d-title { font-size:14px; color:var(--c-red); margin-bottom:1rem; }
+  .progress-bar-wrap { display:flex; gap:4px; margin-bottom:0.5rem; justify-content:center; }
+  .q-pip { width:16px; height:8px; background:var(--c-border); border-radius:1px; transition:background 0.3s; }
+  .q-pip.done-ok { background:var(--c-green); }
+  .q-pip.done-bad { background:var(--c-red); }
+  .scroll-hint { font-size:6px; color:var(--c-dim); margin-top:0.5rem; animation:blink 1s step-end infinite; }
+  @keyframes blink { 0%,100%{opacity:1}50%{opacity:0} }
+</style>
+
+<div class="game-root" id="gameRoot">
+  <div id="screen-title">
+    <div class="title-logo">CSE 2331</div>
+    <div class="title-logo">Made by: Vishal Puttagunta</div>
+    <div class="title-logo" style="font-size:13px;margin-top:-8px;">DSA BOSSES</div>
+    <div class="title-sub">Final Exam Prep</div>
+    <div class="boss-select-grid" id="bossGrid"></div>
+    <div style="font-family:var(--font-vt);font-size:16px;color:var(--c-dim);margin-top:4px;">Select a boss to battle · try to defeat them all for </div>
+    <div class="scroll-hint">click on any boss to begin</div>
+  </div>
+
+  <div id="screen-battle">
+    <div class="battle-header">
+      <div>
+        <div class="boss-title-small" id="battle-boss-name">???</div>
+        <div style="font-size:6px;color:var(--c-dim);margin-top:3px;" id="battle-topic">Topic</div>
+      </div>
+      <div class="hp-bar-wrap">
+        <div style="font-size:7px;color:var(--c-red);">BOSS HP</div>
+        <div class="hp-bar-outer"><div class="hp-bar-inner" id="hpBar" style="width:100%"></div></div>
+        <div class="hp-number" id="hpNum">5/5</div>
+      </div>
+      <div class="score-label">SCORE <span id="scoreDisp" style="color:var(--c-green)">0</span></div>
+    </div>
+    <div class="battle-arena">
+      <div class="progress-bar-wrap" id="progressPips"></div>
+      <div class="boss-display" id="bossSprite">
+        <span id="spriteEmoji">👾</span>
+        <div class="damage-flash" id="dmgFlash">-DAMAGE!</div>
+      </div>
+      <div class="q-card">
+        <div class="q-hint" id="qHint">Question 1 of 5</div>
+        <div class="q-text" id="qText">Loading...</div>
+        <div class="choices" id="choicesGrid"></div>
+      </div>
+      <div class="result-bar" id="resultBar"></div>
+      <div class="explanation" id="explanation"></div>
+      <button class="btn-pixel btn-small" id="nextBtn" style="display:none" onclick="nextQuestion()">NEXT ATTACK ▶</button>
+      <button class="btn-small" style="font-size:6px;padding:6px 12px;color:var(--c-dim);margin-top:8px;" onclick="goTitle()">↩ retreat to map</button>
+    </div>
+  </div>
+
+  <div id="screen-victory">
+    <div class="v-sprite" id="v-sprite">🏆</div>
+    <div class="v-title">BOSS DEFEATED!</div>
+    <div class="score-final" id="v-score">Score: 0 / 5</div>
+    <div class="loot-list" id="v-loot"></div>
+    <button class="btn-pixel" onclick="goTitle()" style="margin-top:0.5rem">RETURN TO MAP ▶</button>
+  </div>
+
+  <div id="screen-defeat">
+    <div class="v-sprite">💀</div>
+    <div class="d-title">YOU WERE DEFEATED...</div>
+    <div class="score-final" id="d-score" style="color:var(--c-red)">Score: 0 / 5</div>
+    <div class="loot-list" id="d-review"></div>
+    <button class="btn-pixel" onclick="retryBoss()" style="margin-top:1rem;margin-bottom:0.5rem">RETRY BOSS ↺</button>
+    <button class="btn-small" style="font-size:7px;padding:7px 14px;color:var(--c-white);margin-top:4px;" onclick="goTitle()">RETURN TO MAP ▶</button>
+  </div>
+</div>
+
+<script>
+const BOSSES = [
+  {
+    id: 'runtime',
+    name: 'RUNTIME REAPER',
+    topic: 'Best / Worst / Expected Case Analysis',
+    sprite: '⏱️',
+    color: '#ff4455',
+    difficulty: 3,
+    loot: [
+      'BC occurs when Random(n) yields the luckiest path (e.g. k=1 or k=n)',
+      'ET(n) = sum over all k of Pr(k) * T(k) — weight each case by probability',
+      'Use geometric series to collapse ET recurrences: sum of (c/n)*k^3',
+      'BC is always a lower bound: ET(n) ∈ Ω(B(n))'
+    ],
+    questions: [
+      {
+        q: 'For Func(n): k=Random(n), i=k², loop while i≥k decrementing i by 2, inner loop runs k times. When does the BEST case occur?',
+        choices: ['k = n', 'k = 1, so i starts at 1 and loop body never runs', 'k = n/2', 'k is always the same'],
+        answer: 1,
+        explain: 'When k=1, i=k²=1 and the while condition i≥k becomes 1≥1 which is true for one iteration, but the inner for runs only 1 time. The best case is k=1 giving B(n) ∈ Θ(1).'
+      },
+      {
+        q: 'For the same Func(n), the WORST case occurs when k=n. What is W(n)?',
+        choices: ['Θ(n)', 'Θ(n²)', 'Θ(n³)', 'Θ(log n)'],
+        answer: 2,
+        explain: 'When k=n: outer while runs ~k²/2 = n²/2 iterations (i goes from n² down to n stepping by 2), and inner for runs k=n times each iteration. Total: Θ(n²) * Θ(n) = Θ(n³). So W(n) ∈ Θ(n³).'
+      },
+      {
+        q: 'For Func(A[],n) with a for-loop running n² times, then Random(n): if k≤n/4 call Func(n-3), else call Func(n/4). What is ET(n) using the recurrence ET(n) ≤ αn² + ET(n/4)?',
+        choices: ['Θ(n)', 'Θ(n log n)', 'Θ(n²)', 'Θ(n³)'],
+        answer: 2,
+        explain: 'After bounding: (3/4)ET(n) ≤ cn² + (3/4)ET(n/4). Unrolling: ET(n) ≤ αn²·Σ(1/16)^i which is a convergent geometric series. ET(n) ∈ O(n²). BC gives Ω(n²). Thus ET(n) ∈ Θ(n²).'
+      },
+      {
+        q: 'Func(A[],n) has a triple nested loop costing Θ(n^(5/2)), then calls Func(n-k) where k=Random(n/2). ET(n) satisfies ET(n) ≤ αn^(5/2) + ET(3n/4). What is ET(n)?',
+        choices: ['Θ(n²)', 'Θ(n^(5/2))', 'Θ(n³)', 'Θ(n^(5/2) log n)'],
+        answer: 1,
+        explain: 'Unrolling: ET(n) ≤ Σ α(3n/4^i)^(5/2) which is geometric with ratio (3/4)^(5/2) = 9/16 < 1. The series converges, so ET(n) ∈ O(n^(5/2)). BC is Ω(n^(5/2)). Thus ET(n) ∈ Θ(n^(5/2)).'
+      },
+      {
+        q: 'For Func(n): outer loop i=n to n², inner loop j=1 to n³, with k=Random(n). If k mod 8 ≥ 5, return early. What is ET(n)?',
+        choices: ['Θ(n³)', 'Θ(n⁴)', 'Θ(n⁵)', 'Θ(n² log n)'],
+        answer: 0,
+        explain: 'Let X = # times k mod 8 < 5 before stopping. T(n) = cn³ + X·cn³. E[X] is geometric with success prob 3/8, so E[X]=8/3-1=5/3 (constant). Thus ET(n) ∈ Θ(n³). WC is Θ(n⁵) (never stops early).'
+      }
+    ]
+  },
+  {
+    id: 'heap',
+    name: 'HEAP LORD',
+    topic: 'Max-Heaps & Priority Queues',
+    sprite: '🗻',
+    color: '#ffdd57',
+    difficulty: 2,
+    loot: [
+      'Max-heap: A[i] ≥ A[2i] and A[2i+1] for all i (1-indexed)',
+      'Insert: add at end, bubble UP. ExtractMax: swap root with last, heapify DOWN',
+      'A reason to use a max-heap over hash table: HEAP SORT! O(n log n) in-place sorting',
+      'Poor hash fn h(K)=Σi mod m takes Θ(K) time — fix as h(K)=K(K+1)/2 mod m'
+    ],
+    questions: [
+      {
+        q: 'Given max-heap with root 84, after Heap.Insert(83), where does 83 end up?',
+        choices: ['It becomes the new root', 'It stays near the bottom — 83 < 84 so it bubbles up only until its parent is larger', 'It goes to position 2', 'It triggers a full rebuild'],
+        answer: 1,
+        explain: 'Insert adds 83 at the next available leaf, then bubbles UP by comparing with parents. Since 84 > 83, once 83 reaches the child of 84 it stops. It does NOT become root.'
+      },
+      {
+        q: 'After calling Heap.ExtractMax() on a max-heap, which node temporarily becomes the root before heapify-down?',
+        choices: ['The second largest element', 'The last element in the heap array', 'The left child of the root', 'A randomly selected node'],
+        answer: 1,
+        explain: 'ExtractMax: swap A[1] (max) with A[heap-size], decrement heap-size, then call MAX-HEAPIFY-DOWN on the new root. The last element is placed at root then sifted down to its correct position.'
+      },
+      {
+        q: 'Why is the hash function h(K) = (Σᵢ₌₁ᴷ i) mod m a POOR choice?',
+        choices: ['It distributes keys unevenly', 'It takes Θ(K) time to compute — not O(1)', 'It always produces collisions', 'It only works for prime m'],
+        answer: 1,
+        explain: 'Computing Σᵢ₌₁ᴷ i requires looping K times — Θ(K) time. A good hash function should be O(1). The fix: use the closed form h(K) = K(K+1)/2 mod m, which computes in constant time.'
+      },
+      {
+        q: 'What is ONE reason to use a max-heap instead of a hash table?',
+        choices: ['Hash tables have worse average lookup time', 'Max-heaps support heap sort — O(n log n) in-place sorting', 'Heaps use less memory than hash tables', 'Hash tables cannot store duplicate keys'],
+        answer: 1,
+        explain: 'From the review: "Heap sort!" — a max-heap enables O(n log n) in-place sorting which a hash table cannot do. Hash tables excel at O(1) lookup/insert but have no natural ordering for sorting.'
+      },
+      {
+        q: 'In open address hashing with h(K,j) = (2K + 3j) mod 7, inserting key 7: h(7,0)=0 (taken), h(7,1)=3 (taken), h(7,2)=6 (taken). Where does key 7 land?',
+        choices: ['Position 0', 'Position 2', 'Position 5', 'Position 1'],
+        answer: 1,
+        explain: 'h(7,3) = (14 + 9) mod 7 = 23 mod 7 = 2. So key 7 lands at index 2. This matches the review solution where probing required 4 attempts (j=0,1,2,3) due to collisions at indices 0, 3, 6.'
+      }
+    ]
+  },
+  {
+    id: 'rbt',
+    name: 'RED-BLACK WRAITH',
+    topic: 'BSTs & Red-Black Trees',
+    sprite: '🌳',
+    color: '#cc66ff',
+    difficulty: 3,
+    loot: [
+      'Cannot RIGHT rotate a node with no LEFT child',
+      'Cannot LEFT rotate a node with no RIGHT child',
+      'RB-Insert case 1 (red uncle): recolor parent+uncle black, grandparent red, move z up',
+      'RB-Insert case 3 (black uncle, zig-zag): rotate parent, then recolor+rotate grandparent'
+    ],
+    questions: [
+      {
+        q: 'After inserting BST nodes 58,30,28,54,43,41,61,29,68,10,37,17 — which nodes CANNOT be right rotated?',
+        choices: ['Nodes with no right child', 'Nodes with no left child', 'Leaf nodes only', 'The root only'],
+        answer: 1,
+        explain: 'A right rotation at node x requires x to have a LEFT child (that left child becomes the new subtree root). If x has no left child, right rotation is impossible. So all nodes with no left child cannot be right rotated.'
+      },
+      {
+        q: 'For that same BST, can it be colored as a valid red-black tree?',
+        choices: ['Yes — color root and all nodes with two children black', 'No — path 58→61→NIL has ≤3 black nodes but path 58→30→54→43→41→37→NIL has ≥4', 'Yes — just color all leaves red', 'No — BSTs can never be red-black trees'],
+        answer: 1,
+        explain: 'The RB property requires equal black-height on ALL root-to-NIL paths. The short path 58→61→NIL has at most 3 black nodes, but the long path 58→30→54→43→41→37→NIL would need at least 4. Impossible to satisfy simultaneously.'
+      },
+      {
+        q: 'In RB-Insert(25) into the given tree, we get a red-red violation. The uncle (33) is RED. This is Case 1. What is the fix?',
+        choices: ['Rotate right around grandparent 40', 'Recolor parent 17 and uncle 33 to BLACK, recolor grandparent 40 to RED, move z up to 40', 'Rotate left around parent 17', 'Recolor only node 25 to BLACK'],
+        answer: 1,
+        explain: 'Case 1 (red uncle): recolor parent and uncle to BLACK, grandparent to RED, set z = grandparent, continue loop. No rotation yet — that comes in Cases 2/3 if the violation propagates upward.'
+      },
+      {
+        q: 'After fixing the Case 1 violation from inserting 25, we get a new violation at 40 (red) with parent 14 (black... wait, 14 is black). Actually inserting 37 creates Case 1 at 25 (black uncle). Then we get Case 2 (RR at 40) then Case 3 (LR at 14). In Case 3, what colors swap?',
+        choices: ['25 becomes red, 40 becomes black', '14 becomes red, 25 becomes black, then rotate', 'All nodes become black', '40 becomes the new root'],
+        answer: 1,
+        explain: 'Case 3: the grandparent (14) is recolored RED, the new subtree root after rotation (25) is recolored BLACK, then right-rotate at 14. This brings 25 up as the new local root with 14 and 40 as its red children.'
+      },
+      {
+        q: 'Inserting 39 into the RB tree triggers Case 3: LR(33), coloring 33 red and 37 black. After this rotation, what is the relationship between 37, 33, and 39?',
+        choices: ['37 is root with 33 and 39 as BLACK children', '37 is root with 33 as left child and 39 as right child, 33 and 39 are RED', '33 becomes the root', '39 becomes the new root of the subtree'],
+        answer: 1,
+        explain: 'After LR Case 3 at node 33: rotate right at 33 bringing 37 up, then 37 becomes the local root (BLACK), with 33 as left child (RED) and 39 as right child (RED). This satisfies all RB properties locally.'
+      }
+    ]
+  },
+  {
+    id: 'graph',
+    name: 'GRAPH GOLEM',
+    topic: 'Graph Algorithms & Runtime Analysis',
+    sprite: '🕸️',
+    color: '#44ffaa',
+    difficulty: 2,
+    loot: [
+      'Graph runtime: track s carefully — insert loop and extract loop share the same queue',
+      'Adjacency list: Σdeg(v) = 2m for undirected, so insert runs 2m times total',
+      'T(n,m) ∈ Θ(m log m) when using a min-heap with log(s) insert and extract',
+      'MST vs SPT: same graph can have different MST and shortest path trees from same source'
+    ],
+    questions: [
+      {
+        q: 'For Func(G) using adjacency LIST: insert w(vi,vj) for each edge incident on each vertex, then ExtractMin for each edge. How many total INSERTS happen?',
+        choices: ['m (one per edge)', 'n (one per vertex)', '2m (each undirected edge counted twice via both endpoints)', 'n + m'],
+        answer: 2,
+        explain: 'In an undirected graph with adjacency list, each edge (u,v) appears in BOTH u\'s list AND v\'s list. So Σdeg(vi) = 2m total. The insert loop visits each endpoint of each edge, giving exactly 2m inserts.'
+      },
+      {
+        q: 'After all 2m inserts, we do m ExtractMins. What is s (queue size) at the START of the extract phase, and at the END?',
+        choices: ['Starts at n, ends at n-m', 'Starts at 2m, ends at 2m-m = m', 'Starts at m, ends at 0', 'Starts at n+m, ends at n'],
+        answer: 1,
+        explain: 'All 2m inserts happen first, so s=2m when extracts begin. Each of the m ExtractMin calls removes one element, so s decreases from 2m down to 2m-m=m. s ranges from 2m down to m during the extract phase.'
+      },
+      {
+        q: 'With Q.Insert = Θ(log s) and Q.ExtractMin = Θ(log s), and s ranging from 1 to 2m for inserts and 2m to m for extracts, what is T(n,m)?',
+        choices: ['Θ(m)', 'Θ(m log m)', 'Θ(m² log m)', 'Θ(n log n + m)'],
+        answer: 1,
+        explain: 'T(n,m) = Σₛ₌₁²ᵐ c·log(s) + Σₛ₌ₘ²ᵐ c·log(s). Both sums are ≤ 2m·c·log(2m) = O(m log m). Lower bound: Σₛ₌ₘ²ᵐ c·log(m) ≥ (m+1)·c·log(m) = Ω(m log m). Thus T(n,m) ∈ Θ(m log m).'
+      },
+      {
+        q: 'For Problem 2 (Review 3): Q.Insert = Θ(√s), Q.ExtractMin = Θ(s), iterate over ALL n² vertex pairs to insert, then m extracts. Assume m ≥ n. What is T(n,m)?',
+        choices: ['Θ(n² + m)', 'Θ(n³ + n²m)', 'Θ(m log m)', 'Θ(n²m)'],
+        answer: 1,
+        explain: 'Insert phase: n² inserts with s from 1 to n², cost ≤ Σ√(n²)=n²·n=n³, and ≥ Σ_{n²/2}^{n²} √(n²/2) ≥ Ω(n³). Extract phase: m extracts with s from n² down to n²-m, cost ≤ (m+1)·n²=O(n²m), Ω(n²m). Total: Θ(n³+n²m).'
+      },
+      {
+        q: 'In a minimum spanning tree of an undirected graph, if edge (v1,v2) has weight 1 and (v1,v3) has weight 5, but the shortest path from v1 to some vertex uses (v1,v3) — is the MST always the same as the shortest path tree?',
+        choices: ['Yes — both minimize total edge weight', 'No — MST minimizes total spanning cost; SPT minimizes path distances from a source. They can differ.', 'Yes if the graph is connected', 'Only if all edge weights are distinct'],
+        answer: 1,
+        explain: 'MST and SPT solve different problems. MST: connect all vertices with minimum total edge weight (global). SPT from s: minimize the distance from s to every other vertex (local paths). They can and often do differ, as shown in Review 3 Problem 3.'
+      }
+    ]
+  },
+  {
+    id: 'unionfind',
+    name: 'UNION-FIND LICH',
+    topic: 'Union-Find & Disjoint Sets',
+    sprite: '🔗',
+    color: '#55aaff',
+    difficulty: 2,
+    loot: [
+      'WeightedUnion: smaller set appended to larger set\'s list; head pointer stays with larger',
+      'FindSet returns the HEAD (representative) of the set containing x',
+      'UnionByHeight: tree with smaller height becomes child of taller tree\'s root',
+      'Path compression: on FindSet(x), make every node on path point directly to root'
+    ],
+    questions: [
+      {
+        q: 'Given sets {x1,x2,x3,x4,x5}, {x6,x7}, {x8}, {x9,x10,x11}. After WeightedUnion(x5,x2): what does FindSet(x5) return?',
+        choices: ['x5', 'x1 (the head of the larger set containing x2)', 'x2', 'x6'],
+        answer: 1,
+        explain: 'WeightedUnion(x5,x2): x5 is in {x8} (size 1) and x2 is in {x1,x2,x3,x4,x5} (size 5). Wait — x5 is in the set headed by x1 (size 5). x2 is also in that set. They\'re the same set! So WeightedUnion does nothing. FindSet(x5) returns x1 (the head).'
+      },
+      {
+        q: 'After WeightedUnion(x6,x8): {x6,x7} has size 2, {x8} has size 1. What does FindSet(x6) return?',
+        choices: ['x8', 'x6 (head of the larger set)', 'x7', 'x1'],
+        answer: 1,
+        explain: 'WeightedUnion(x6,x8): {x6,x7} (size 2) is larger than {x8} (size 1). x8\'s set gets appended to x6\'s set. The new set is {x6,x7,x8} with head x6. FindSet(x6) returns x6.'
+      },
+      {
+        q: 'For UnionByHeight trees: UnionByHeight(x18,x4) where x18\'s tree has height 3 and x4\'s tree has height 1. What happens?',
+        choices: ['x4\'s root becomes a child of x18\'s root', 'x18\'s root becomes a child of x4\'s root', 'Both become children of a new node', 'Heights are compared and the smaller tree grows'],
+        answer: 0,
+        explain: 'UnionByHeight: the tree with SMALLER height becomes a child of the taller tree\'s root. x18\'s tree (height 3) > x4\'s tree (height 1), so x4\'s root (x1) becomes a child of x18\'s root (x18). FindSet(x4) now returns x18.'
+      },
+      {
+        q: 'After all unions in Review 3 Problem 5, FindSet(x4) returns x18. Then UnionByHeight(x18,x14) where x18\'s tree has height 4 and x12\'s tree has height 3. FindSet(x4) after this union returns:',
+        choices: ['x4', 'x12', 'x18', 'x14'],
+        answer: 2,
+        explain: 'UnionByHeight(x18,x14): x18\'s tree (height 4) is taller, so x12 (root of x14\'s tree after prior union with x20) becomes a child of x18. x18 remains the overall root. FindSet(x4) follows pointers up to x18.'
+      },
+      {
+        q: 'Path compression on FindSet(x20) in a deep tree: x20 → x18 → x14 → x9 → root x13. After path compression, where do x20, x18, x14, x9 all point?',
+        choices: ['They point to x9 (the node above x20)', 'They all point directly to x13 (the root)', 'x20 points to x18, x18 points to root', 'Nothing changes — path compression is only for weighted union'],
+        answer: 1,
+        explain: 'Path compression: on FindSet(x), after recursively finding the root, set every node on the path to point DIRECTLY to the root. So x20, x18, x14, and x9 all get their parent pointer set to x13 directly. Future FindSet calls on any of them are O(1).'
+      }
+    ]
+  },
+  {
+    id: 'np',
+    name: 'NP NIGHTMARE',
+    topic: 'NP-Completeness & Reductions',
+    sprite: '🔮',
+    color: '#ff4455',
+    difficulty: 3,
+    loot: [
+      'Q1 ∈ P and Q1 ≤p Q2 does NOT mean Q2 ∈ P — reduction goes the wrong way!',
+      'To prove NP-Complete: (1) show Y ∈ NP, (2) reduce known NPC problem TO Y',
+      'Proving in P: give an explicit poly-time algorithm and analyze its runtime',
+      'Team Problem = Clique Problem (players=vertices, practiced-together=edges)'
+    ],
+    questions: [
+      {
+        q: 'Q1 can be solved in poly time (Q1 ∈ P), and Q1 ≤p Q2. Can we conclude Q2 ∈ P?',
+        choices: ['Yes — if Q1 is easy and reduces to Q2, Q2 must also be easy', 'NO! Q1 ≤p Q2 means Q2 is AT LEAST as hard as Q1. Easy ≤ Q2 tells us nothing about Q2.', 'Only if Q2 ∈ NP as well', 'Yes, by transitivity of polynomial reductions'],
+        answer: 1,
+        explain: 'Q1 ≤p Q2 means "Q1 is no harder than Q2" — if Q2 were easy, Q1 would be easy. But we already know Q1 is easy! This gives us zero information about Q2. Think: easy ≤p hard is perfectly fine. The review explicitly says "NO!!"'
+      },
+      {
+        q: 'Prove "10-vertex cover" is in P: for each set S of 10 vertices, check if every edge touches a vertex in S. What is the runtime?',
+        choices: ['O(n¹⁰ · m) — iterate over O(n¹⁰) sets of 10 vertices, check m edges per set', 'O(n!) — too many possibilities', 'O(n log n) — binary search for covers', 'O(m²) — check all pairs of edges'],
+        answer: 0,
+        explain: 'There are O(n¹⁰) sets of 10 vertices (a constant number of choices since 10 is fixed). For each set, check all m edges in O(m). Total: O(n¹⁰ · m) which is polynomial in n and m. Thus 10-vertex-cover ∈ P.'
+      },
+      {
+        q: 'Prove "5-T Satisfiability" is in P: for each set S of 5 true variables, assign and check if φ is satisfied. If φ has n variables and m clauses, what is the total runtime?',
+        choices: ['O(n⁵ · (n + m))', 'O(2ⁿ · m)', 'O(n² · m)', 'O(n · m log m)'],
+        answer: 0,
+        explain: 'There are O(n⁵) ways to choose 5 variables (constant-size subsets). For each: assign n variables O(n), check m clauses O(m). Total: O(n⁵ · (n+m)) = O(n⁶ + n⁵m) which is polynomial. So 5-T-SAT ∈ P.'
+      },
+      {
+        q: 'Prove "Periodic Array" is in P: for T=1 to N/2, check if A[i]=A[i+T]=...=A[i+n-T] for all i=1..T. What is the runtime?',
+        choices: ['O(n²)', 'O(n log n)', 'O(n³)', 'O(2ⁿ)'],
+        answer: 0,
+        explain: 'Outer loop: T from 1 to N/2 — O(n) iterations. For each T, check all positions: O(n) work. Total: O(n²) which is polynomial. So Periodic Array ∈ P. The review confirms: "Takes O(n²) time."'
+      },
+      {
+        q: 'The Team Problem (form a team of K players who all practiced together) is NP-Complete. To prove it, you reduce FROM which known NP-Complete problem?',
+        choices: ['3-SAT', 'Clique Problem (find K mutually connected vertices)', 'Vertex Cover', 'Hamiltonian Cycle'],
+        answer: 1,
+        explain: 'Team Problem IS the Clique Problem in disguise: let S=V (vertices), list=E (edges), team=clique. A team where every pair practiced together is exactly a clique. Clique ≤p Team in O(1) (identical structure). Plus Team ∈ NP trivially. So Team is NP-Complete.'
+      }
+    ]
+  }
+];
+
+let currentBossIdx=null,currentQ=0,score=0,answered=false,bossHP=5,qResults=[];
+const defeated=new Set();
+
+function render(){
+  const grid=document.getElementById('bossGrid');
+  grid.innerHTML='';
+  BOSSES.forEach((b,i)=>{
+    const card=document.createElement('div');
+    card.className='boss-card'+(defeated.has(b.id)?' defeated':'');
+    card.onclick=()=>startBoss(i);
+    const pips=[1,2,3].map(n=>`<div class="pip${n<=b.difficulty?' lit':''}"></div>`).join('');
+    card.innerHTML=`<span class="boss-sprite">${b.sprite}</span><span class="boss-name">${b.name}</span><div class="hp-label">${b.topic.substring(0,30)}…</div><div class="difficulty-pips">${pips}</div>`;
+    grid.appendChild(card);
+  });
+}
+
+function startBoss(idx){
+  currentBossIdx=idx;currentQ=0;score=0;bossHP=BOSSES[idx].questions.length;qResults=[];answered=false;
+  showScreen('battle');loadBoss();loadQuestion();
+}
+
+function loadBoss(){
+  const b=BOSSES[currentBossIdx];
+  document.getElementById('battle-boss-name').textContent=b.name;
+  document.getElementById('battle-topic').textContent=b.topic;
+  document.getElementById('spriteEmoji').textContent=b.sprite;
+  updateHP();
+}
+
+function updateHP(){
+  const b=BOSSES[currentBossIdx];
+  const max=b.questions.length;
+  document.getElementById('hpBar').style.width=(bossHP/max*100)+'%';
+  document.getElementById('hpNum').textContent=bossHP+'/'+max;
+  document.getElementById('scoreDisp').textContent=score;
+}
+
+function loadQuestion(){
+  const b=BOSSES[currentBossIdx];
+  const q=b.questions[currentQ];
+  answered=false;
+  const pips=document.getElementById('progressPips');
+  pips.innerHTML='';
+  b.questions.forEach((_,i)=>{
+    const p=document.createElement('div');
+    p.className='q-pip'+(i<qResults.length?(qResults[i]?' done-ok':' done-bad'):'');
+    pips.appendChild(p);
+  });
+  document.getElementById('qHint').textContent=`Question ${currentQ+1} of ${b.questions.length}`;
+  document.getElementById('qText').textContent=q.q;
+  document.getElementById('resultBar').textContent='';
+  document.getElementById('resultBar').className='result-bar';
+  document.getElementById('explanation').style.display='none';
+  document.getElementById('nextBtn').style.display='none';
+  const choices=document.getElementById('choicesGrid');
+  choices.innerHTML='';
+  q.choices.forEach((c,i)=>{
+    const btn=document.createElement('button');
+    btn.className='choice-btn';
+    btn.textContent=String.fromCharCode(65+i)+')  '+c;
+    btn.onclick=()=>answerQ(i,btn);
+    choices.appendChild(btn);
+  });
+}
+
+function answerQ(i){
+  if(answered)return;
+  answered=true;
+  const b=BOSSES[currentBossIdx];
+  const q=b.questions[currentQ];
+  const correct=i===q.answer;
+  document.querySelectorAll('.choice-btn').forEach((btn,j)=>{
+    btn.disabled=true;
+    if(j===q.answer)btn.className='choice-btn correct';
+    else if(j===i&&!correct)btn.className='choice-btn wrong';
+  });
+  const rb=document.getElementById('resultBar');
+  if(correct){rb.textContent='⚡ CORRECT! You strike the boss!';rb.className='result-bar ok';score++;bossHP--;flashDamage();}
+  else{rb.textContent='✗ WRONG! The boss attacks!';rb.className='result-bar bad';}
+  qResults.push(correct);
+  updateHP();
+  document.getElementById('explanation').textContent='📖 '+q.explain;
+  document.getElementById('explanation').style.display='block';
+  document.getElementById('nextBtn').style.display=currentQ<b.questions.length-1?'inline-block':'none';
+  if(currentQ>=b.questions.length-1)setTimeout(endBattle,900);
+}
+
+function flashDamage(){
+  const s=document.getElementById('bossSprite');
+  const f=document.getElementById('dmgFlash');
+  s.className='boss-display shake';f.className='damage-flash show';
+  setTimeout(()=>{s.className='boss-display';f.className='damage-flash';},700);
+}
+
+function nextQuestion(){currentQ++;loadQuestion();}
+
+function endBattle(){
+  const b=BOSSES[currentBossIdx];
+  const win=score>=Math.ceil(b.questions.length/2);
+  if(win){
+    defeated.add(b.id);
+    document.getElementById('v-sprite').textContent=b.sprite;
+    document.getElementById('v-score').textContent=`Score: ${score} / ${b.questions.length}`;
+    const loot=document.getElementById('v-loot');
+    loot.innerHTML='<div style="font-family:var(--font-pixel);font-size:7px;color:var(--c-accent);margin-bottom:8px">★ KEY CONCEPTS LOOTED:</div>';
+    b.loot.forEach(item=>{loot.innerHTML+=`<div class="loot-item"><span class="loot-icon">✦</span><span>${item}</span></div>`;});
+    showScreen('victory');
+  }else{
+    document.getElementById('d-score').textContent=`Score: ${score} / ${b.questions.length}`;
+    const rev=document.getElementById('d-review');
+    rev.innerHTML='<div style="font-family:var(--font-pixel);font-size:7px;color:var(--c-red);margin-bottom:8px">STUDY THESE:</div>';
+    b.loot.forEach(item=>{rev.innerHTML+=`<div class="loot-item"><span class="loot-icon" style="color:var(--c-dim)">▸</span><span>${item}</span></div>`;});
+    showScreen('defeat');
+  }
+}
+
+function retryBoss(){startBoss(currentBossIdx);}
+function goTitle(){showScreen('title');render();}
+function showScreen(name){
+  ['title','battle','victory','defeat'].forEach(n=>{
+    document.getElementById('screen-'+n).style.display=n===name?'flex':'none';
+  });
+}
+render();
+</script>
